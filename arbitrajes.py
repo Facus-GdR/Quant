@@ -8,6 +8,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from calculadora_trades import CalculadoraPanel
 from live_market import LiveMarketHub
 from market_panel import MarketPanel
 from ratios_loader import RatiosLoader
@@ -621,12 +622,14 @@ class ArbitrajesWorkspaceApp:
         tab_mancuso = ttk.Frame(notebook)
         tab_mancuso_usd = ttk.Frame(notebook)
         tab_intradiario = ttk.Frame(notebook)
+        tab_calculadora = ttk.Frame(notebook)
         notebook.add(tab_arbitrajes, text="Arbitrajes")
         notebook.add(tab_ratios, text="Ratios")
         notebook.add(tab_mercado, text="Mercado")
         notebook.add(tab_mancuso, text="Mancuso")
         notebook.add(tab_mancuso_usd, text="Mancuso USD")
         notebook.add(tab_intradiario, text="Intradiario")
+        notebook.add(tab_calculadora, text="Calculadora")
 
         self.cedears_panel = CedearsPanel(
             tab_arbitrajes, 
@@ -651,6 +654,7 @@ class ArbitrajesWorkspaceApp:
             standalone=False,
         )
         self.intradiario = IntradiarioApp(tab_intradiario, market_hub=self.market_hub, standalone=False)
+        self.calculadora = CalculadoraPanel(tab_calculadora)
         self.market_panel = MarketPanel(tab_mercado, self.market_hub)
         self.market_panel.set_active(False)
 
