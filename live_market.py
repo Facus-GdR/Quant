@@ -87,8 +87,8 @@ class LiveMarketHub:
         self._instruments_cache    = None
         self._valid_tickers_cache  = None
 
-        # Estado completo por ticker (acumulado; se actualiza en hilo WS)
-        self.market_state = {}   # ticker → full state dict
+        # Estado completo por ticker (bid, ask, volumen, máx, mín, apertura, cierre ant.)
+        self.market_state = {}
 
         self._closed = False
         self._start_ui_dispatcher()
@@ -166,8 +166,8 @@ class LiveMarketHub:
     def _on_market_data(self, message):
         """
         Corre en hilo del WS.
-        Parsea todos los campos disponibles y actualiza market_state[ticker].
-        Encola precio simple y snapshot de estado para despacho en el hilo Tk.
+        Extrae precio simple Y estado completo del instrumento.
+        Ambos se encolan para despacho en batch desde el hilo principal.
         """
         try:
             symbol = message["instrumentId"]["symbol"]
@@ -181,21 +181,14 @@ class LiveMarketHub:
             # ── Precio simple ──
             self.prices[ticker] = price
 
-            # ── Estado completo ──────────────────────────────────────────
+            # ── Estado completo ──
             state = self.market_state.setdefault(ticker, {
-                "ticker":     ticker,
-                "precio":     None,
-                "bid":        None,
-                "bid_size":   None,
-                "ask":        None,
-                "ask_size":   None,
-                "volumen":    0,
-                "apertura":   None,
-                "cierre_ant": None,
-                "maximo":     None,
-                "minimo":     None,
-                "variacion":  None,
-                "hora":       None,
+                "ticker": ticker, "precio": None,
+                "bid": None, "bid_size": None,
+                "ask": None, "ask_size": None,
+                "volumen": 0, "apertura": None,
+                "cierre_ant": None, "maximo": None,
+                "minimo": None, "variacion": None, "hora": None,
             })
             state["precio"] = price
             state["hora"]   = datetime.now()
@@ -210,59 +203,33 @@ class LiveMarketHub:
                 state["ask"]      = float(of_list[0].get("price") or 0) or None
                 state["ask_size"] = float(of_list[0].get("size")  or 0) or None
 
-            # Volumen acumulado de la sesión
-            tv = md.get("TV")
-            if tv is not None:
-                try:
-                    state["volumen"] = float(tv)
-                except (TypeError, ValueError):
-                    pass
-            else:
-                # Fallback: tamaño del último trade
-                la = md.get("LA") or {}
-                sz = la.get("size")
-                if sz:
-                    state["volumen"] = (state["volumen"] or 0) + float(sz)
+            # Volumen acumulado
+            la      = md.get("LA") or {}
+            volumen = float(la.get("size") or 0)
+            state["volumen"] = (state["volumen"] or 0) + volumen
 
-            # Apertura
-            op = md.get("OP")
-            if op is not None:
-                try:
-                    state["apertura"] = float(op)
-                except (TypeError, ValueError):
-                    pass
+            # Campos opcionales según versión de pyRofex
+            for field, key in [
+                ("TV", "volumen"), ("OP", "apertura"),
+                ("CL", "cierre_ant"), ("HI", "maximo"), ("LO", "minimo"),
+            ]:
+                v = md.get(field)
+                if v is not None:
+                    try:
+                        state[key] = float(v)
+                    except (TypeError, ValueError):
+                        pass
 
-            # Cierre anterior
-            cl = md.get("CL")
-            if cl is not None:
-                try:
-                    state["cierre_ant"] = float(cl)
-                except (TypeError, ValueError):
-                    pass
+            # Variación %
+            ref = state.get("cierre_ant") or state.get("apertura")
+            if ref and ref != 0:
+                state["variacion"] = (price - ref) / ref * 100
 
-            # Máximo / Mínimo de sesión
-            hi = md.get("HI")
-            lo = md.get("LO")
-            if hi is not None:
-                try:
-                    state["maximo"] = float(hi)
-                except (TypeError, ValueError):
-                    pass
-            if lo is not None:
-                try:
-                    state["minimo"] = float(lo)
-                except (TypeError, ValueError):
-                    pass
-
-            # Variación % respecto al cierre anterior
-            if state["cierre_ant"] and state["cierre_ant"] != 0:
-                state["variacion"] = (price - state["cierre_ant"]) / state["cierre_ant"] * 100
-            elif state["apertura"] and state["apertura"] != 0:
-                state["variacion"] = (price - state["apertura"]) / state["apertura"] * 100
+            rich_tick = dict(state)
 
             with self._dirty_lock:
                 self._dirty_tickers[ticker] = price
-                self._dirty_raw[ticker]     = dict(state)   # snapshot inmutable
+                self._dirty_raw[ticker]     = rich_tick
 
         except Exception:
             pass
@@ -312,7 +279,7 @@ class LiveMarketHub:
         return self.prices.get(ticker)
 
     def get_state(self, ticker):
-        """Retorna el estado completo del ticker o None si no hay datos."""
+        """Retorna el estado completo del ticker (bid, ask, var%, etc.) o None."""
         return self.market_state.get(ticker)
 
     def reconnect_async(self):
@@ -366,18 +333,18 @@ class LiveMarketHub:
             total = 0
             for i in range(0, len(additions), WS_BATCH_SIZE):
                 batch = additions[i: i + WS_BATCH_SIZE]
+                entries = [
+                    pyRofex.MarketDataEntry.LAST,
+                    pyRofex.MarketDataEntry.BIDS,
+                    pyRofex.MarketDataEntry.OFFERS,
+                ]
+                for attr in ("TRADE_VOLUME","OPENING_PRICE","CLOSING_PRICE",
+                             "SESSION_HIGH","SESSION_LOW","HIGH","LOW","VOLUME"):
+                    if hasattr(pyRofex.MarketDataEntry, attr):
+                        entries.append(getattr(pyRofex.MarketDataEntry, attr))
                 pyRofex.market_data_subscription(
                     tickers=[make_symbol(t) for t in batch],
-                    entries=[
-                        pyRofex.MarketDataEntry.LAST,
-                        pyRofex.MarketDataEntry.BIDS,
-                        pyRofex.MarketDataEntry.OFFERS,
-                        pyRofex.MarketDataEntry.TRADE_VOLUME,
-                        pyRofex.MarketDataEntry.OPENING_PRICE,
-                        pyRofex.MarketDataEntry.CLOSING_PRICE,
-                        pyRofex.MarketDataEntry.SESSION_HIGH,
-                        pyRofex.MarketDataEntry.SESSION_LOW,
-                    ],
+                    entries=entries,
                 )
                 self.current_tickers.update(batch)
                 total += len(batch)

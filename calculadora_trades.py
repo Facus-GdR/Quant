@@ -42,7 +42,7 @@ def _fmtpct(val: float) -> str:
 
 class CalculadoraPanel:
 
-    PAD = 16
+    PAD = 10
 
     # Columnas: (id, encabezado, ancho_chars, tipo)
     # tipo: "input" | "calc" | "total"
@@ -74,14 +74,31 @@ class CalculadoraPanel:
         self._vars = {}
         self._res  = {}
 
-        outer = tk.Frame(parent, bg="#ebebeb")
-        outer.pack(fill=tk.BOTH, expand=True, padx=self.PAD, pady=self.PAD)
+        # Canvas centrado: el contenido se centra al redimensionar la ventana
+        canvas = tk.Canvas(parent, bg="#ebebeb", highlightthickness=0)
+        canvas.pack(fill=tk.BOTH, expand=True)
+        outer = tk.Frame(canvas, bg="#ebebeb")
+        win_id = canvas.create_window((0, 0), window=outer, anchor="nw")
+
+        def _center(e=None):
+            canvas.update_idletasks()
+            cw = canvas.winfo_width()
+            ch = canvas.winfo_height()
+            fw = outer.winfo_reqwidth()
+            fh = outer.winfo_reqheight()
+            x  = max(0, (cw - fw) // 2)
+            y  = max(0, (ch - fh) // 2)
+            canvas.coords(win_id, x, y)
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        outer.bind("<Configure>", _center)
+        canvas.bind("<Configure>", _center)
 
         self._build_section(outer, "ACCIONES", CLR_HDR_ACC,
                             [("Intradiario", "ai"), ("Normal", "an")],
                             self.COLS_ACC, is_bond=False)
 
-        tk.Frame(outer, height=14, bg="#ebebeb").pack(fill="x")
+        tk.Frame(outer, height=8, bg="#ebebeb").pack(anchor="w")
 
         self._build_section(outer, "BONOS", CLR_HDR_BON,
                             [("Intradiario", "bi"), ("Normal", "bn")],
@@ -95,17 +112,17 @@ class CalculadoraPanel:
         wrap = tk.Frame(parent, bg=CLR_GRID_BG,
                         highlightbackground=CLR_BORDER,
                         highlightthickness=1)
-        wrap.pack(fill="x")
+        wrap.pack(anchor="w")
 
         tk.Label(wrap, text=title, bg=color, fg="white",
                  font=("Arial", 11, "bold"), pady=7,
                  anchor="center").pack(fill="x")
 
         body = tk.Frame(wrap, bg=CLR_GRID_BG)
-        body.pack(fill="x")
+        body.pack(anchor="w")
 
         table_frame = tk.Frame(body, bg=CLR_GRID_BG)
-        table_frame.pack(side="left", fill="both", expand=True, padx=12, pady=10)
+        table_frame.pack(side="left", padx=10, pady=6)
 
         for lbl, prefix in subtypes:
             self._build_subtype(table_frame, lbl, prefix, cols, is_bond)
@@ -113,12 +130,12 @@ class CalculadoraPanel:
         tk.Frame(body, width=1, bg=CLR_BORDER).pack(side="left", fill="y")
 
         res_frame = tk.Frame(body, bg=CLR_GRID_BG, width=240)
-        res_frame.pack(side="left", fill="y", padx=14, pady=10)
+        res_frame.pack(side="left", fill="y", padx=10, pady=6)
         res_frame.pack_propagate(False)
 
         for i, (lbl, prefix) in enumerate(subtypes):
             if i > 0:
-                tk.Frame(res_frame, height=1, bg=CLR_BORDER).pack(fill="x", pady=6)
+                tk.Frame(res_frame, height=1, bg=CLR_BORDER).pack(fill="x", pady=4)
             self._build_result_block(res_frame, lbl, prefix)
 
     # ── Sub-tabla ─────────────────────────────────────────────────────────────
@@ -128,15 +145,15 @@ class CalculadoraPanel:
         sub = tk.Frame(parent, bg=CLR_SUB_BG,
                        highlightbackground=CLR_BORDER,
                        highlightthickness=1)
-        sub.pack(fill="x", pady=(8, 0))
+        sub.pack(anchor="w", pady=(5, 0))
         tk.Label(sub, text=label, bg=CLR_SUB_BG,
                  font=("Arial", 9, "bold"), fg="#555",
-                 anchor="center", pady=3).pack(fill="x")
+                 anchor="center", pady=3).pack(fill="x", expand=True)
 
         grid = tk.Frame(parent, bg=CLR_GRID_BG,
                         highlightbackground=CLR_BORDER,
                         highlightthickness=1)
-        grid.pack(fill="x")
+        grid.pack(anchor="w")
 
         # Encabezados
         for c, (cid, hdr, w, typ) in enumerate(cols):
@@ -145,14 +162,14 @@ class CalculadoraPanel:
                      font=("Arial", 8, "bold"), width=w,
                      anchor="center", pady=3,
                      relief="flat").grid(row=0, column=c,
-                                        padx=1, pady=(0,1), sticky="ew")
+                                        padx=1, pady=(0,0), sticky="ew")
 
         # Fila COMPRA (row=1)
         self._build_data_row(grid, prefix, "buy", "Compra", cols, is_bond,
-                             row=1, row_bg=CLR_ROW_BUY, side_label="▲ Comp.")
+                             row=1, row_bg=CLR_ROW_BUY, side_label="▲ Compra")
         # Fila VENTA (row=2)
         self._build_data_row(grid, prefix, "sell", "Venta", cols, is_bond,
-                             row=2, row_bg=CLR_ROW_SELL, side_label="▼ Ven.")
+                             row=2, row_bg=CLR_ROW_SELL, side_label="▼ Venta")
 
     def _build_data_row(self, grid, prefix, side, side_lbl,
                         cols, is_bond, row, row_bg, side_label):
@@ -178,7 +195,7 @@ class CalculadoraPanel:
                 tk.Label(grid, text=side_label, bg=row_bg, fg=fg,
                          font=("Arial", 8, "bold"), width=w,
                          anchor="center").grid(row=row, column=c,
-                                               padx=1, pady=1, sticky="ew")
+                                               padx=1, pady=0, sticky="ew")
                 continue
 
             if cid == "precio":
@@ -192,7 +209,7 @@ class CalculadoraPanel:
                              font=("Consolas", 10), relief="flat",
                              highlightthickness=1,
                              highlightbackground=CLR_BORDER)
-                e.grid(row=row, column=c, padx=1, pady=1, sticky="ew")
+                e.grid(row=row, column=c, padx=1, pady=0, sticky="ew")
                 continue
 
             if cid == "total":
@@ -206,7 +223,7 @@ class CalculadoraPanel:
                          font=("Consolas", 10, "bold"),
                          anchor="center", pady=4,
                          relief="flat").grid(row=row, column=c,
-                                             padx=1, pady=1, sticky="ew")
+                                             padx=1, pady=0, sticky="ew")
                 continue
 
             # Columnas de cálculo (dn e iva vacías en bonos)
@@ -221,14 +238,14 @@ class CalculadoraPanel:
                      font=("Consolas", 9),
                      anchor="center", pady=4,
                      relief="flat").grid(row=row, column=c,
-                                         padx=1, pady=1, sticky="ew")
+                                         padx=1, pady=0, sticky="ew")
 
     # ── Resultados ────────────────────────────────────────────────────────────
 
     def _build_result_block(self, parent, label, prefix):
         tk.Label(parent, text=label, bg=CLR_GRID_BG,
                  font=("Arial", 8, "bold"), fg="#777",
-                 anchor="center").pack(fill="x", pady=(4, 3))
+                 anchor="center").pack(fill="x", pady=(2, 2))
 
         row = tk.Frame(parent, bg=CLR_GRID_BG)
         row.pack(fill="x")
@@ -331,7 +348,7 @@ class CalculadoraPanel:
 if __name__ == "__main__":
     root = tk.Tk()
     root.title("Calculadora de Trades")
-    root.geometry("1100x650")
+    root.geometry("1100x560")
     root.configure(bg="#ebebeb")
     CalculadoraPanel(root)
     root.mainloop()
