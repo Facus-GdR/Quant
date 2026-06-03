@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
+import customtkinter as ctk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -73,7 +74,7 @@ class KamikazeDashboard:
         self.market_hub = market_hub
         self.standalone = standalone
         self.root = parent if standalone else parent.winfo_toplevel()
-        self.container = ttk.Frame(parent)
+        self.container = ctk.CTkFrame(parent, corner_radius=0, fg_color="transparent")
         self.container.pack(fill=tk.BOTH, expand=True)
         self.consumer_name = f"ratio_loko_v2:{id(self)}"
 
@@ -122,41 +123,40 @@ class KamikazeDashboard:
         frame_controles = ttk.Frame(self.container, padding=10)
         frame_controles.pack(fill=tk.X, side=tk.TOP)
 
-        ttk.Label(frame_controles, text="Base:").grid(row=0, column=0, padx=5)
-        self.entry_ticker1 = ttk.Entry(frame_controles, width=8)
+        ctk.CTkLabel(frame_controles, text="Base:", font=ctk.CTkFont(size=11)).grid(row=0, column=0, padx=5)
+        self.entry_ticker1 = ctk.CTkEntry(frame_controles, width=80, height=28)
         self.entry_ticker1.insert(0, "GD30")
         self.entry_ticker1.grid(row=0, column=1, padx=5)
 
-        ttk.Label(frame_controles, text="Secundario:").grid(row=0, column=2, padx=5)
-        self.entry_ticker2 = ttk.Entry(frame_controles, width=8)
+        ctk.CTkLabel(frame_controles, text="Secundario:", font=ctk.CTkFont(size=11)).grid(row=0, column=2, padx=5)
+        self.entry_ticker2 = ctk.CTkEntry(frame_controles, width=80, height=28)
         self.entry_ticker2.insert(0, "AL30")
         self.entry_ticker2.grid(row=0, column=3, padx=5)
 
-        ttk.Label(frame_controles, text="Factor:").grid(row=0, column=4, padx=5)
-        self.entry_factor = ttk.Entry(frame_controles, width=6)
+        ctk.CTkLabel(frame_controles, text="Factor:", font=ctk.CTkFont(size=11)).grid(row=0, column=4, padx=5)
+        self.entry_factor = ctk.CTkEntry(frame_controles, width=70, height=28)
         self.entry_factor.insert(0, "1")
         self.entry_factor.grid(row=0, column=5, padx=5)
 
-        ttk.Label(frame_controles, text="Nominales:").grid(row=0, column=6, padx=5)
-        self.entry_nominales = ttk.Entry(frame_controles, width=8)
+        ctk.CTkLabel(frame_controles, text="Nominales:", font=ctk.CTkFont(size=11)).grid(row=0, column=6, padx=5)
+        self.entry_nominales = ctk.CTkEntry(frame_controles, width=80, height=28)
         self.entry_nominales.insert(0, "100")
         self.entry_nominales.grid(row=0, column=7, padx=5)
 
-        self.btn_iniciar = ttk.Button(frame_controles, text="Cargar y Seguir",
+        self.btn_iniciar = ctk.CTkButton(frame_controles, text="Cargar y Seguir", width=130, height=28,
                                       command=self.iniciar_tracking)
         self.btn_iniciar.grid(row=0, column=8, padx=10)
 
-        ttk.Style().configure("Excel.TButton", foreground="green", font=("Arial", 9, "bold"))
-        ttk.Button(frame_controles, text="📊 Exportar a Excel",
-                   command=self.exportar_excel,
-                   style="Excel.TButton").grid(row=0, column=9, padx=10)
+        ctk.CTkButton(frame_controles, text="📊 Exportar Excel", width=130, height=28,
+                      fg_color="#1a7a4a", hover_color="#145a38",
+                      command=self.exportar_excel).grid(row=0, column=9, padx=10)
 
-        self.lbl_estado = ttk.Label(frame_controles, text="Estado: Esperando...",
+        self.lbl_estado = ctk.CTkLabel(frame_controles, text="Estado: Esperando...",
                                     font=("Arial", 10, "bold"))
         self.lbl_estado.grid(row=0, column=10, padx=15)
 
         # Cartel sugerencia
-        self.frame_sugerencia = tk.Frame(self.container, bg="#f0f0f0")
+        self.frame_sugerencia = ctk.CTkFrame(self.container, corner_radius=8)
         self.frame_sugerencia.pack(fill=tk.X, padx=10, pady=5)
         self.lbl_sugerencia = tk.Label(
             self.frame_sugerencia,
@@ -185,7 +185,7 @@ class KamikazeDashboard:
         NavigationToolbar2Tk(self.canvas, frame_graficos).update()
 
         # Tabla
-        frame_tabla = ttk.Frame(paned_window)
+        frame_tabla = ctk.CTkFrame(paned_window, corner_radius=8)
         paned_window.add(frame_tabla, weight=2)
         self.columnas = ("Fecha", "Precio 1", "Precio 2", "Ratio", "Delta", "Señal")
         self.tree = ttk.Treeview(frame_tabla, columns=self.columnas,
@@ -243,24 +243,24 @@ class KamikazeDashboard:
         if self._after_id:
             self.root.after_cancel(self._after_id)
 
-        self.lbl_estado.config(text="Descargando histórico PPI...", foreground="blue")
-        self.btn_iniciar.config(state="disabled")
+        self.lbl_estado.configure(text="Descargando histórico PPI...", text_color="steelblue")
+        self.btn_iniciar.configure(state="disabled")
         threading.Thread(target=self._hilo_historico, daemon=True).start()
 
     def _hilo_historico(self):
         try:
-            self.root.after(0, lambda: self.lbl_estado.config(
-                text=f"Descargando {self.ticker1} (PPI)...", foreground="blue"))
+            self.root.after(0, lambda: self.lbl_estado.configure(
+                text=f"Descargando {self.ticker1} (PPI)...", text_color="steelblue"))
             df1 = self.obtener_datos_historicos(self.ticker1)
 
-            self.root.after(0, lambda: self.lbl_estado.config(
-                text=f"Descargando {self.ticker2} (PPI)...", foreground="blue"))
+            self.root.after(0, lambda: self.lbl_estado.configure(
+                text=f"Descargando {self.ticker2} (PPI)...", text_color="steelblue"))
             df2 = self.obtener_datos_historicos(self.ticker2)
 
             if df1.empty or df2.empty:
                 self.root.after(0, lambda: messagebox.showerror(
                     "Error", "No se pudieron obtener datos de PPI.\nVerificá los tickers."))
-                self.root.after(0, lambda: self.btn_iniciar.config(state="normal"))
+                self.root.after(0, lambda: self.btn_iniciar.configure(state="normal"))
                 return
 
             self.df_market = df1.join(df2, how="inner")
@@ -268,11 +268,11 @@ class KamikazeDashboard:
 
         except Exception as e:
             self.root.after(0, lambda: messagebox.showerror("Error", str(e)))
-            self.root.after(0, lambda: self.btn_iniciar.config(state="normal"))
+            self.root.after(0, lambda: self.btn_iniciar.configure(state="normal"))
 
     def _historico_listo(self):
         self.procesar_y_graficar()
-        self.btn_iniciar.config(state="normal")
+        self.btn_iniciar.configure(state="normal")
         self.is_running = True
         if self.market_hub is not None:
             self.market_hub.update_tickers(self.consumer_name, [self.ticker1, self.ticker2])
@@ -281,7 +281,7 @@ class KamikazeDashboard:
 
     # ── VETA: actualización cada 5 min ──────────────────────────
     def _on_shared_status(self, message):
-        self.lbl_estado.config(text=message, foreground="blue")
+        self.lbl_estado.configure(text=message, text_color="steelblue")
 
     def _on_shared_price(self, ticker, price):
         self._precios[ticker] = float(price)
@@ -295,10 +295,10 @@ class KamikazeDashboard:
             self.df_market.loc[hoy, self.ticker2] = p2
             self.df_market.sort_index(inplace=True)
             self.procesar_y_graficar()
-            self.lbl_estado.config(
+            self.lbl_estado.configure(
                 text=(f"Actualizado: {datetime.now().strftime('%H:%M:%S')}  |  "
                       f"{self.ticker1}: ${p1:,.2f}  |  {self.ticker2}: ${p2:,.2f}"),
-                foreground="green",
+                text_color="#1a7a4a",
             )
 
     def actualizar_tiempo_real(self):
@@ -323,17 +323,17 @@ class KamikazeDashboard:
                 self.df_market.loc[hoy, self.ticker2] = p2
                 self.df_market.sort_index(inplace=True)
                 self.procesar_y_graficar()
-                self.lbl_estado.config(
+                self.lbl_estado.configure(
                     text=(f"Actualizado: {datetime.now().strftime('%H:%M:%S')}  |  "
                           f"{self.ticker1}: ${p1:,.2f}  |  {self.ticker2}: ${p2:,.2f}"),
-                    foreground="green",
+                    text_color="#1a7a4a",
                 )
             else:
-                self.lbl_estado.config(
-                    text="Sin precio actual (mercado cerrado?)", foreground="orange")
+                self.lbl_estado.configure(
+                    text="Sin precio actual (mercado cerrado?)", text_color="#e67e22")
 
         except Exception as e:
-            self.lbl_estado.config(text=f"Error actualizando: {e}", foreground="red")
+            self.lbl_estado.configure(text=f"Error actualizando: {e}", text_color="#c0392b")
             print(f"Error actualizar_tiempo_real: {e}")
 
         self._after_id = self.root.after(ACTUALIZAR_CADA_MS, self.actualizar_tiempo_real)
@@ -450,18 +450,18 @@ class KamikazeDashboard:
 
         if d > 0.02 and d < da:
             pesos = nominales * p1
-            self.lbl_sugerencia.config(
+            self.lbl_sugerencia.configure(
                 text=(f"ORDEN DE MERCADO: VENDER {nominales} {self.ticker1}  ➔  "
                       f"COMPRAR {int(pesos/p2)} {self.ticker2}  (${pesos:,.2f})"),
                 fg="white", bg="#ff4d4d")
         elif d < -0.02 and d > da:
             pesos = nominales * p2
-            self.lbl_sugerencia.config(
+            self.lbl_sugerencia.configure(
                 text=(f"ORDEN DE MERCADO: VENDER {nominales} {self.ticker2}  ➔  "
                       f"COMPRAR {int(pesos/p1)} {self.ticker1}  (${pesos:,.2f})"),
                 fg="white", bg="#00b300")
         else:
-            self.lbl_sugerencia.config(
+            self.lbl_sugerencia.configure(
                 text="Estado Actual: Neutral. Esperando desarbitraje...",
                 fg="black", bg="#f0f0f0")
 
@@ -470,7 +470,7 @@ class KamikazeDashboard:
         if self.df_procesado.empty:
             messagebox.showwarning("Atención", "No hay datos para exportar.")
             return
-        self.lbl_estado.config(text="Generando Excel...", foreground="blue")
+        self.lbl_estado.configure(text="Generando Excel...", text_color="steelblue")
         self.root.update()
         try:
             df_e = self.df_procesado.copy()
@@ -492,11 +492,11 @@ class KamikazeDashboard:
 
             if os.path.exists(img):
                 os.remove(img)
-            self.lbl_estado.config(text="Exportación exitosa", foreground="green")
+            self.lbl_estado.configure(text="Exportación exitosa", text_color="#1a7a4a")
             messagebox.showinfo("Éxito", f"Guardado como:\n{fname}")
         except Exception as e:
             messagebox.showerror("Error", str(e))
-            self.lbl_estado.config(text="Error exportando", foreground="red")
+            self.lbl_estado.configure(text="Error exportando", text_color="#c0392b")
 
     def cleanup(self):
         self.is_running = False

@@ -3,6 +3,10 @@ from datetime import datetime
 from pathlib import Path
 import sys
 from tkinter import messagebox, ttk
+import customtkinter as ctk
+
+ctk.set_appearance_mode("System")
+ctk.set_default_color_theme("blue")
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -86,24 +90,31 @@ class CedearsPanel:
         controls = ttk.LabelFrame(self.frame, text="Agregar CEDEARs", padding=10)
         controls.pack(fill=tk.X, pady=(0, 10))
 
-        ttk.Label(controls, text="Ticker:").grid(row=0, column=0, padx=5, pady=5)
+        ctk.CTkLabel(controls, text="Ticker:", font=ctk.CTkFont(size=11)).grid(row=0, column=0, padx=5, pady=5)
         self.cedear_entry_var = tk.StringVar()
-        self.cedear_entry = ttk.Entry(controls, textvariable=self.cedear_entry_var, width=14)
+        self.cedear_entry = ctk.CTkEntry(controls, textvariable=self.cedear_entry_var, width=110, height=28)
         self.cedear_entry.grid(row=0, column=1, padx=5, pady=5)
         self.cedear_entry.bind("<Return>", lambda e: self.add_cedear_from_ui())
 
-        ttk.Button(controls, text="Agregar", command=self.add_cedear_from_ui).grid(
+        ctk.CTkButton(controls, text="Agregar", width=90, height=28,
+                      fg_color="#1a7a4a", hover_color="#145a38",
+                      command=self.add_cedear_from_ui).grid(
             row=0, column=2, padx=8, pady=5
         )
-        ttk.Button(controls, text="Borrar", command=self._remove_cedear_with_confirmation).grid(
+        ctk.CTkButton(controls, text="Borrar", width=80, height=28,
+                      fg_color="#c0392b", hover_color="#922b21",
+                      command=self._remove_cedear_with_confirmation).grid(
             row=0, column=3, padx=8, pady=5
         )
-        ttk.Button(controls, text="Reconectar", command=self.market_hub.reconnect_async).grid(
+        ctk.CTkButton(controls, text="Reconectar", width=100, height=28,
+                      command=self.market_hub.reconnect_async).grid(
             row=0, column=4, padx=8, pady=5
         )
 
         self.status_var = tk.StringVar(value="Esperando estado de mercado...")
-        ttk.Label(controls, textvariable=self.status_var).grid(
+        ctk.CTkLabel(controls, textvariable=self.status_var,
+                     font=ctk.CTkFont(size=10),
+                     text_color=("gray50","gray60")).grid(
             row=0, column=5, padx=8, pady=5, sticky="w"
         )
 
@@ -121,7 +132,7 @@ class CedearsPanel:
         # Tabla de CEDEARs
         cedears_columns = ("cedear", "cedear_precio", "stock_precio", "ccl", "ratio", 
                           "valor_justo", "diferencia", "pct_arbitraje", "hora")
-        cedears_frame = ttk.Frame(summary_box)
+        cedears_frame = ctk.CTkFrame(summary_box, fg_color="transparent")
         cedears_frame.pack(fill=tk.BOTH, expand=True)
         
         self.cedears_tree = ttk.Treeview(
@@ -167,16 +178,19 @@ class CedearsPanel:
         self.avg_ccl_for_cedears_var = tk.StringVar(value="Promedio CCL: --")
         self.live_count_var = tk.StringVar(value="Bonos con datos: 0")
 
-        ttk.Label(summary_frame, textvariable=self.avg_mep_var, font=("Segoe UI", 11, "bold")).pack(
+        ctk.CTkLabel(summary_frame, textvariable=self.avg_mep_var,
+                     font=ctk.CTkFont(size=11, weight="bold")).pack(
             side=tk.LEFT, padx=(0, 20)
         )
-        ttk.Label(summary_frame, textvariable=self.avg_ccl_for_cedears_var, font=("Segoe UI", 11, "bold")).pack(
+        ctk.CTkLabel(summary_frame, textvariable=self.avg_ccl_for_cedears_var,
+                     font=ctk.CTkFont(size=11, weight="bold")).pack(
             side=tk.LEFT, padx=(0, 20)
         )
-        ttk.Label(summary_frame, textvariable=self.live_count_var).pack(side=tk.LEFT)
+        ctk.CTkLabel(summary_frame, textvariable=self.live_count_var,
+                     font=ctk.CTkFont(size=10)).pack(side=tk.LEFT)
 
         sovereign_columns = ("bono", "pesos", "dolar_mep", "dolar_ccl", "mep", "ccl", "hora")
-        sovereign_frame = ttk.Frame(sovereign_box)
+        sovereign_frame = ctk.CTkFrame(sovereign_box, fg_color="transparent")
         sovereign_frame.pack(fill=tk.BOTH, expand=True)
         self.sovereign_tree = ttk.Treeview(
             sovereign_frame, columns=sovereign_columns, show="headings", height=14
@@ -612,24 +626,19 @@ class ArbitrajesWorkspaceApp:
         # Inicializar fetcher de yfinance
         self.yfinance_fetcher = YFinancePriceFetcher(tk_root=root)
 
-        notebook = ttk.Notebook(root)
-        notebook.pack(fill=tk.BOTH, expand=True)
-        self.notebook = notebook
+        self.notebook = ctk.CTkTabview(root, anchor="nw")
+        self.notebook.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
 
-        tab_arbitrajes = ttk.Frame(notebook)
-        tab_ratios = ttk.Frame(notebook)
-        tab_mercado = ttk.Frame(notebook)
-        tab_mancuso = ttk.Frame(notebook)
-        tab_mancuso_usd = ttk.Frame(notebook)
-        tab_intradiario = ttk.Frame(notebook)
-        tab_calculadora = ttk.Frame(notebook)
-        notebook.add(tab_arbitrajes, text="Arbitrajes")
-        notebook.add(tab_ratios, text="Ratios")
-        notebook.add(tab_mercado, text="Mercado")
-        notebook.add(tab_mancuso, text="Mancuso")
-        notebook.add(tab_mancuso_usd, text="Mancuso USD")
-        notebook.add(tab_intradiario, text="Intradiario")
-        notebook.add(tab_calculadora, text="Calculadora")
+        for tab_name in ["Arbitrajes","Ratios","Mercado","Mancuso","Mancuso USD","Intradiario","Calculadora"]:
+            self.notebook.add(tab_name)
+
+        tab_arbitrajes  = self.notebook.tab("Arbitrajes")
+        tab_ratios      = self.notebook.tab("Ratios")
+        tab_mercado     = self.notebook.tab("Mercado")
+        tab_mancuso     = self.notebook.tab("Mancuso")
+        tab_mancuso_usd = self.notebook.tab("Mancuso USD")
+        tab_intradiario = self.notebook.tab("Intradiario")
+        tab_calculadora = self.notebook.tab("Calculadora")
 
         self.cedears_panel = CedearsPanel(
             tab_arbitrajes, 
@@ -658,11 +667,11 @@ class ArbitrajesWorkspaceApp:
         self.market_panel = MarketPanel(tab_mercado, self.market_hub)
         self.market_panel.set_active(False)
 
-        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+        self.notebook.configure(command=self._on_tab_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def _on_tab_changed(self, _event=None):
-        current_label = self.notebook.tab(self.notebook.select(), "text")
+        current_label = self.notebook.get()
         self.market_panel.set_active(current_label == "Mercado")
 
     def on_close(self):
@@ -678,6 +687,6 @@ class ArbitrajesWorkspaceApp:
 
 
 if __name__ == "__main__":
-    root = tk.Tk()
+    root = ctk.CTk()
     app = ArbitrajesWorkspaceApp(root)
     root.mainloop()
