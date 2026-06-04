@@ -67,6 +67,8 @@ class CedearsPanel:
          self.sort_column = None
          self.sort_reverse = False
          self.yfinance_retry_pending = set()  # Tickers pendientes de reintentar
+         self._ultimo_minuto_guardado = None  # Para throttle intradiario (1/min)
+         self._cierre_guardado_hoy   = False  # Cierre histórico ya guardado hoy
 
          self.frame = ttk.Frame(parent, padding=10)
          self.frame.pack(fill=tk.BOTH, expand=True)
@@ -125,9 +127,13 @@ class CedearsPanel:
         summary_frame = ttk.Frame(summary_box)
         summary_frame.pack(fill=tk.X, pady=(0, 10))
         self.avg_ccl_var = tk.StringVar(value="CCL actual: --")
-        ttk.Label(summary_frame, textvariable=self.avg_ccl_var, font=("Segoe UI", 11, "bold")).pack(
+        ctk.CTkLabel(summary_frame, textvariable=self.avg_ccl_var,
+                     font=ctk.CTkFont(size=11, weight="bold")).pack(
             side=tk.LEFT, padx=(0, 20)
         )
+        """ttk.Label(summary_frame, textvariable=self.avg_ccl_var, font=("Segoe UI", 11, "bold")).pack(
+            side=tk.LEFT, padx=(0, 20)
+        )"""
 
         # Tabla de CEDEARs
         cedears_columns = ("cedear", "cedear_precio", "stock_precio", "ccl", "ratio", 
@@ -545,6 +551,43 @@ class CedearsPanel:
         self.avg_mep_var.set(f"Promedio MEP: {self._fmt_ratio(avg_mep)}")
         self.avg_ccl_for_cedears_var.set(f"Promedio CCL: {self._fmt_ratio(avg_ccl)}")
         self.live_count_var.set(f"Bonos con datos: {live_bonds}/{len(SOVEREIGN_BONDS)}")
+
+        # ── Guardar registros MEP/CCL ─────────────────────────────────────────
+        if avg_mep is not None or avg_ccl is not None:
+            ahora = datetime.now()
+            hora  = ahora.hour
+            minuto = ahora.minute
+
+            # Resetear flag de cierre a medianoche para el día siguiente
+            if hora == 0 and minuto == 0:
+                self._cierre_guardado_hoy = False
+
+            # ── Registro intradiario: cada minuto de 10:25 a 18:00 ───────────
+            horario_operativo = (hora == 10 and minuto >= 25) or (11 <= hora <= 17) or (hora == 18 and minuto == 0)
+
+            minuto_actual = ahora.strftime("%Y-%m-%d %H:%M")
+            if horario_operativo and minuto_actual != self._ultimo_minuto_guardado:
+                try:
+                    self.database_manager.save_mep_ccl(
+                        avg_mep, avg_ccl,
+                        num_bonos=live_bonds,
+                        fuente="intradiario",
+                    )
+                    self._ultimo_minuto_guardado = minuto_actual
+                except Exception:
+                    pass
+
+            # ── Registro histórico: una sola vez a las 18:00 ─────────────────
+            if hora == 18 and not self._cierre_guardado_hoy:
+                try:
+                    self.database_manager.save_mep_ccl(
+                        avg_mep, avg_ccl,
+                        num_bonos=live_bonds,
+                        fuente="historico",
+                    )
+                    self._cierre_guardado_hoy = True
+                except Exception:
+                    pass
 
     def _fmt_price(self, value):
         """Formatea precio."""

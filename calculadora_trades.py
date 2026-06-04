@@ -9,7 +9,7 @@ ctk.set_default_color_theme("blue")
 
 INTRA  = 0.00075;  NORMAL = 0.0015
 DM_ACC = 0.0002;   DN_ACC = 0.0003;  IVA = 0.21
-DM_BON = 0.000025
+DM_BON = 0.0002
 
 # Colores sección
 CLR_ACC   = "#d85a30"

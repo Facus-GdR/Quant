@@ -74,7 +74,8 @@ def agregar_velas(ticks: list, freq_min: int = 1) -> pd.DataFrame:
     """
     Convierte una lista de dicts enriquecidos en velas OHLC reales.
 
-    Cada tick tiene: {Hora, Precio, Volumen, Bid, Ask}
+    Normaliza las claves que vienen del hub en minúscula ("hora", "precio", etc.)
+    al formato esperado con mayúsculas en este script.
     - OHLC se construye con el max/min de todos los precios dentro del período
     - Volumen = suma de volúmenes operados en la vela
     - Ticks   = cantidad de mensajes recibidos (actividad)
@@ -83,7 +84,18 @@ def agregar_velas(ticks: list, freq_min: int = 1) -> pd.DataFrame:
     if not ticks:
         return pd.DataFrame()
 
-    df_raw = pd.DataFrame(ticks)
+    # Mapeo de normalización para corregir la incompatibilidad de nombres
+    ticks_normalizados = []
+    for t in ticks:
+        ticks_normalizados.append({
+            "Hora":    t.get("hora"),
+            "Precio":  t.get("precio"),
+            "Volumen": t.get("volumen", 0),
+            "Bid":     t.get("bid"),
+            "Ask":     t.get("ask")
+        })
+
+    df_raw = pd.DataFrame(ticks_normalizados)
     df_raw = df_raw.set_index("Hora").sort_index()
 
     rule = f"{freq_min}min"
@@ -98,7 +110,7 @@ def agregar_velas(ticks: list, freq_min: int = 1) -> pd.DataFrame:
         "Ticks":    grouped.count(),
     })
 
-    # Volumen: suma de los volúmenes operados (si vinieron con el tick)
+    # Volumen: suma de los volúmenes operados
     if "Volumen" in df_raw.columns:
         velas["Volumen"] = df_raw["Volumen"].resample(rule).sum()
     else:
@@ -145,8 +157,6 @@ class IntradiarioApp:
         self._ticker_activo: str | None = None
 
         # Thread-safety para _ticks
-        # (on_raw_data se despacha desde _flush_ui en hilo Tk, pero por
-        #  seguridad mantenemos el lock por si cambia el dispatcher)
         self._ticks_lock = threading.Lock()
 
         # Throttle de redibujado
@@ -272,9 +282,7 @@ class IntradiarioApp:
         self._ticker_activo = nuevo
         self.freq_min = int(float(self.spin_freq.get()))
 
-        # Registrar (o actualizar) consumer en el hub compartido.
-        # on_raw_data recibe ticks enriquecidos desde _flush_ui (hilo Tk).
-        # on_price actualiza el label de precio en tiempo real.
+        # Registrar (o actualizar) consumer en el hub compartido
         self.market_hub.register_consumer(
             self.CONSUMER_NAME,
             on_price=self._on_precio_simple,
@@ -299,7 +307,6 @@ class IntradiarioApp:
         """
         Recibe ticks enriquecidos desde LiveMarketHub._flush_ui (hilo Tk).
         Acumula y activa el flag de redibujado.
-        tick = {Hora, Precio, Volumen, Bid, Ask}
         """
         if ticker != self._ticker_activo:
             return
@@ -399,7 +406,6 @@ class IntradiarioApp:
     # ============================================================
 
     def _limpiar_graficos(self):
-        # Cerrar figuras matplotlib para liberar memoria antes de destruir widgets
         if self._fig1 is not None:
             plt.close(self._fig1)
             self._fig1 = None
@@ -416,7 +422,6 @@ class IntradiarioApp:
         fig1, ax1 = plt.subplots(figsize=(15, 5))
         self._fig1 = fig1
 
-        # Convertir columnas de bandas a float (pueden tener None en las primeras velas)
         cierre      = pd.to_numeric(df["Cierre"],       errors="coerce")
         b_sup       = pd.to_numeric(df["Band sup"],     errors="coerce")
         b_inf       = pd.to_numeric(df["Band inf"],     errors="coerce")
@@ -427,7 +432,6 @@ class IntradiarioApp:
         ax1.plot(df["Hora"], b_inf,   linewidth=1.2, linestyle="--", label="Band inf",    color="green")
         ax1.plot(df["Hora"], media_b, linewidth=1.8, label="Media bandas", color="red")
 
-        # Sombrear zona entre bandas (usa las variables ya convertidas)
         ax1.fill_between(
             df["Hora"], b_sup, b_inf,
             alpha=0.06, color="steelblue",
@@ -448,7 +452,6 @@ class IntradiarioApp:
             fontsize=12, pad=10,
         )
 
-        # Eje X: hora HH:MM, tick cada `freq_min` minutos
         ax1.xaxis.set_major_locator(mdates.MinuteLocator(interval=max(self.freq_min, 5)))
         ax1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
         plt.setp(ax1.get_xticklabels(), rotation=45, ha="right")
@@ -539,7 +542,7 @@ class IntradiarioApp:
     # ============================================================
 
     def cleanup(self):
-        """Desregistra del hub. El WS compartido lo cierra el hub al terminar."""
+        """Desregistra del hub."""
         self.market_hub.unregister_consumer(self.CONSUMER_NAME)
 
 
